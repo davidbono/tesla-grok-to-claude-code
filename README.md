@@ -31,3 +31,7 @@ A PHP web page that lets you send a text command to Claude Code (CLI, read-only 
 ## Security
 
 This access model (sesame only, no SSO) is a deliberate choice for personal/private use. The sesame should be a strong value (`openssl rand -hex 24`) in real use — do not use a simple word in production.
+
+## License
+
+GPLv3 — see [LICENSE](LICENSE).
