@@ -1,33 +1,33 @@
 # tesla-grok-to-claude-code
 
-Page web PHP permettant d'envoyer une commande texte à Claude Code (CLI, mode lecture seule) via une URL, avec un contrôle d'accès simple par mot de passe partagé ("sesame") et un historique des échanges.
+A PHP web page that lets you send a text command to Claude Code (CLI, read-only mode) via a URL, with simple shared-password access control ("sesame") and a history of exchanges.
 
-## Fonctionnement
+## How it works
 
 - `GET /claude.php?sesame=...&commande=...`
-- Le `sesame` est comparé en temps constant (`hash_equals`) à une valeur secrète stockée hors du webroot.
-- Si le sesame est valide, la `commande` est envoyée au binaire `claude` en sous-processus (`--print --output-format json`), avec :
-  - `--tools Read,Grep,Glob` — aucun accès Bash/Edit/Write
-  - `--permission-mode bypassPermissions` — sans risque puisque l'accès aux outils est déjà restreint
-  - `--bare` — authentification uniquement via `ANTHROPIC_API_KEY`, jamais via une session OAuth personnelle ; pas de hooks/CLAUDE.md/mémoire auto
-  - `--strict-mcp-config` — aucun serveur MCP chargé
-  - `--no-session-persistence` — pas de mémoire entre les requêtes
-  - `--max-budget-usd` et `timeout` — plafonds de coût et de temps par requête
-- Protections supplémentaires : verrouillage par IP après plusieurs mauvais sesame, limite de requêtes par IP, longueur max de commande, répertoire de travail (`workspace`) dédié et isolé.
-- Chaque échange (IP, hostname, commande, réponse, erreur) est journalisé en JSONL.
+- The `sesame` is compared in constant time (`hash_equals`) against a secret value stored outside the webroot.
+- If the sesame is valid, the `commande` is sent to the `claude` binary as a subprocess (`--print --output-format json`), with:
+  - `--tools Read,Grep,Glob` — no Bash/Edit/Write access
+  - `--permission-mode bypassPermissions` — safe here since tool access is already restricted
+  - `--bare` — authenticates only via `ANTHROPIC_API_KEY`, never a personal OAuth session; no hooks/CLAUDE.md/auto-memory
+  - `--strict-mcp-config` — no MCP servers loaded
+  - `--no-session-persistence` — no memory kept between requests
+  - `--max-budget-usd` and `timeout` — per-request cost and time caps
+- Additional safeguards: per-IP lockout after repeated wrong sesame attempts, per-IP rate limiting, max command length, and a dedicated isolated working directory (`workspace`).
+- Every exchange (IP, hostname, command, response, error) is logged in JSONL.
 
 ## Installation
 
-1. Copier `claude.php` dans le webroot du site (ex. `/srv/penloup/html/claude.php`).
-2. Copier `claude-secrets.example.php` vers un chemin **hors webroot** (ex. `/srv/penloup/config/claude-secrets.php`), le remplir, puis :
+1. Copy `claude.php` into the site's webroot (e.g. `/srv/penloup/html/claude.php`).
+2. Copy `claude-secrets.example.php` to a path **outside the webroot** (e.g. `/srv/penloup/config/claude-secrets.php`), fill it in, then:
    ```
    chown root:www-data claude-secrets.php
    chmod 640 claude-secrets.php
    ```
-3. Adapter les chemins en tête de `claude.php` (`$SECRETS_PATH`, `$HISTORY_PATH`, etc.) si besoin.
-4. Créer le répertoire `workspace` défini dans les secrets, appartenant à l'utilisateur PHP-FPM (ex. `www-data:www-data`, `750`).
-5. Ajouter le bloc nginx de `nginx-claude.conf.snippet` à la configuration du site (adapter le nom du socket PHP-FPM si différent).
+3. Adjust the paths at the top of `claude.php` (`$SECRETS_PATH`, `$HISTORY_PATH`, etc.) if needed.
+4. Create the `workspace` directory referenced in the secrets file, owned by the PHP-FPM user (e.g. `www-data:www-data`, `750`).
+5. Add the nginx block from `nginx-claude.conf.snippet` to the site's configuration (adjust the PHP-FPM socket name if different).
 
-## Sécurité
+## Security
 
-Ce mode d'accès (sesame seul, pas de SSO) est un choix délibéré pour un usage personnel/privé. Le sesame doit être une valeur forte (`openssl rand -hex 24`) en usage réel — ne pas utiliser un mot simple en production.
+This access model (sesame only, no SSO) is a deliberate choice for personal/private use. The sesame should be a strong value (`openssl rand -hex 24`) in real use — do not use a simple word in production.
